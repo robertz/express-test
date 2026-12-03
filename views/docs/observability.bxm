@@ -67,4 +67,30 @@ app.metrics( { sources: [ ordersMetrics ] } )</code></pre>
     writeLog( text = JSONSerialize( entry ), log = "access" )
 } )</code></pre>
 <p>The logged <code class="bx-inline">path</code> never includes the query string, which too often carries tokens; a function sink can read <code class="bx-inline">req.originalUrl</code> if you want it. Control characters in a path are printed as <code class="bx-inline">?</code> so a request can't forge a log line.</p>
+<h2 id="lifecycle-events">Lifecycle events</h2>
+<p>For your own logger, metrics exporter or audit trail, BoxExpress announces three BoxLang interception points per request. BoxLang's own <code class="bx-inline">onRequestStart</code>, <code class="bx-inline">onRequestEnd</code> and <code class="bx-inline">onError</code> belong to the <code class="bx-inline">Application.bx</code> lifecycle and never fire for a BoxExpress request; these do. Needs a boxlang-express release after 0.2.30.</p>
+<table class="bx-table">
+  <tr><th>Point</th><th>When</th><th>Data</th></tr>
+  <tr><td><code class="bx-inline">onExpressRequestStart</code></td><td>Before any middleware or route</td><td><code class="bx-inline">req</code>, <code class="bx-inline">method</code>, <code class="bx-inline">path</code>, <code class="bx-inline">startedAt</code></td></tr>
+  <tr><td><code class="bx-inline">onExpressError</code></td><td>The first time an error is thrown or passed to <code class="bx-inline">next( err )</code>, at most once per request</td><td><code class="bx-inline">exception</code>, <code class="bx-inline">method</code>, <code class="bx-inline">path</code>, <code class="bx-inline">route</code></td></tr>
+  <tr><td><code class="bx-inline">onExpressRequestEnd</code></td><td>After the response is sent, once per request, whatever the outcome</td><td><code class="bx-inline">method</code>, <code class="bx-inline">path</code>, <code class="bx-inline">route</code>, <code class="bx-inline">status</code>, <code class="bx-inline">durationMs</code></td></tr>
+</table>
+<pre class="bx-code"><span class="bx-code-label">bxs</span><code>boxRegisterInterceptor( ( data ) => {
+    println( "##data.route## ##data.status## ##data.durationMs##ms" )
+}, "onExpressRequestEnd" )
+
+boxRegisterInterceptor( ( data ) => {
+    println( "##data.route## failed: ##data.exception.message##" )
+}, "onExpressError" )</code></pre>
+<p><code class="bx-inline">route</code> is the method and the <em>pattern</em> that matched — <code class="bx-inline">GET /feeds/:id</code>, not <code class="bx-inline">GET /feeds/42</code> — with the mount path in front for a route in a mounted router. It's <code class="bx-inline">&lt;unmatched&gt;</code> when no route matched: a 404, or a request that middleware answered. Group by <code class="bx-inline">route</code>, never <code class="bx-inline">path</code>, or every id becomes its own series. The same pattern is on the request as <code class="bx-inline">req.routePattern</code> once a route has matched.</p>
+<div class="bx-callout">
+  <strong>Try it live</strong>
+  This site keeps a count per route from those two events. Open <a href="/docs/observability/demo/fail/1">/demo/fail/1</a> and <a href="/docs/observability/demo/fail/2">/demo/fail/2</a>, then look at <a href="/docs/observability/demo/events">/docs/observability/demo/events</a>: both failures are counted under the one route <code class="bx-inline">GET /docs/observability/demo/fail/:id</code>, and stylesheet and image requests are together under <code class="bx-inline">&lt;unmatched&gt;</code>.
+</div>
+<ul>
+  <li><strong>Keep listeners fast.</strong> They run on the request's own thread. Bump a counter or push to a queue, and do slow work such as an HTTP call on a thread of your own.</li>
+  <li><strong>A listener that throws can't break a response.</strong> It's caught and logged, and the request carries on.</li>
+  <li><strong>No listeners, no cost.</strong> A point nobody listens to is skipped before its data is built.</li>
+  <li><code class="bx-inline">app.ws()</code> upgrades aren't covered, and a request timeout shows up as <code class="bx-inline">status: 503</code> on the end event, not as an error.</li>
+</ul>
 </bx:output>
