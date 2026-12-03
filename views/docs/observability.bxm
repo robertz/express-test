@@ -72,7 +72,7 @@ app.metrics( { sources: [ ordersMetrics ] } )</code></pre>
 <table class="bx-table">
   <tr><th>Point</th><th>When</th><th>Data</th></tr>
   <tr><td><code class="bx-inline">onExpressRequestStart</code></td><td>Before any middleware or route</td><td><code class="bx-inline">req</code>, <code class="bx-inline">method</code>, <code class="bx-inline">path</code>, <code class="bx-inline">startedAt</code></td></tr>
-  <tr><td><code class="bx-inline">onExpressError</code></td><td>The first time an error is thrown or passed to <code class="bx-inline">next( err )</code>, at most once per request</td><td><code class="bx-inline">exception</code>, <code class="bx-inline">method</code>, <code class="bx-inline">path</code>, <code class="bx-inline">route</code></td></tr>
+  <tr><td><code class="bx-inline">onExpressError</code></td><td>The first time an error is thrown or passed to <code class="bx-inline">next( err )</code>, at most once per request</td><td><code class="bx-inline">exception</code>, <code class="bx-inline">method</code>, <code class="bx-inline">path</code>, <code class="bx-inline">route</code>, <code class="bx-inline">responseSent</code></td></tr>
   <tr><td><code class="bx-inline">onExpressRequestEnd</code></td><td>After the response is sent, once per request, whatever the outcome</td><td><code class="bx-inline">method</code>, <code class="bx-inline">path</code>, <code class="bx-inline">route</code>, <code class="bx-inline">status</code>, <code class="bx-inline">durationMs</code></td></tr>
 </table>
 <pre class="bx-code"><span class="bx-code-label">bxs</span><code>boxRegisterInterceptor( ( data ) => {
