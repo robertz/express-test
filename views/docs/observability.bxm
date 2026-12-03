@@ -68,7 +68,7 @@ app.metrics( { sources: [ ordersMetrics ] } )</code></pre>
 } )</code></pre>
 <p>The logged <code class="bx-inline">path</code> never includes the query string, which too often carries tokens; a function sink can read <code class="bx-inline">req.originalUrl</code> if you want it. Control characters in a path are printed as <code class="bx-inline">?</code> so a request can't forge a log line.</p>
 <h2 id="lifecycle-events">Lifecycle events</h2>
-<p>For your own logger, metrics exporter or audit trail, BoxExpress announces three BoxLang interception points per request. BoxLang's own <code class="bx-inline">onRequestStart</code>, <code class="bx-inline">onRequestEnd</code> and <code class="bx-inline">onError</code> belong to the <code class="bx-inline">Application.bx</code> lifecycle and never fire for a BoxExpress request; these do. Needs a boxlang-express release after 0.2.30.</p>
+<p>For your own logger, metrics exporter or audit trail, BoxExpress announces three BoxLang interception points per request. BoxLang's own <code class="bx-inline">onRequestStart</code>, <code class="bx-inline">onRequestEnd</code> and <code class="bx-inline">onError</code> belong to the <code class="bx-inline">Application.bx</code> lifecycle and never fire for a BoxExpress request; these do. Needs boxlang-express 0.2.31 or later.</p>
 <table class="bx-table">
   <tr><th>Point</th><th>When</th><th>Data</th></tr>
   <tr><td><code class="bx-inline">onExpressRequestStart</code></td><td>Before any middleware or route</td><td><code class="bx-inline">req</code>, <code class="bx-inline">method</code>, <code class="bx-inline">path</code>, <code class="bx-inline">startedAt</code></td></tr>
