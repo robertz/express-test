@@ -138,6 +138,44 @@ app.get( "/docs/observability", ( req, res ) => {
     res.render( "docs/observability", { title: "Observability", docsMode: true, currentPath: req.path } )
 } )
 
+// The Observability page's lifecycle-events example: per-route request and
+// error counts, kept by two listeners that know nothing about the routes.
+// The key is data.route — the matched pattern, never the raw path.
+routeStats = createObject( "java", "java.util.concurrent.ConcurrentHashMap" ).init()
+function routeStat( route ) {
+    routeStats.putIfAbsent( route, {
+        requests: createObject( "java", "java.util.concurrent.atomic.LongAdder" ).init(),
+        errors: createObject( "java", "java.util.concurrent.atomic.LongAdder" ).init(),
+        hundredthsOfMs: createObject( "java", "java.util.concurrent.atomic.AtomicLong" ).init( 0 )
+    } )
+    return routeStats.get( route )
+}
+boxRegisterInterceptor( ( data ) => {
+    var stat = routeStat( data.route )
+    stat.requests.increment()
+    stat.hundredthsOfMs.addAndGet( javacast( "long", round( data.durationMs * 100 ) ) )
+}, "onExpressRequestEnd" )
+boxRegisterInterceptor( ( data ) => routeStat( data.route ).errors.increment(), "onExpressError" )
+
+app.get( "/docs/observability/demo/events", ( req, res ) => {
+    var report = []
+    for ( var route in routeStats.keySet().toArray() ) {
+        var stat = routeStats.get( route )
+        var requests = stat.requests.sum()
+        report.append( {
+            route: route,
+            requests: requests,
+            errors: stat.errors.sum(),
+            averageMs: requests ? round( stat.hundredthsOfMs.get() / requests ) / 100 : 0
+        } )
+    }
+    res.json( report.sort( ( a, b ) => b.requests - a.requests ) )
+} )
+
+app.get( "/docs/observability/demo/fail/:id", ( req, res ) => {
+    throw( message = "Demo failure for id #req.params.id#" )
+} )
+
 app.get( "/docs/testing", ( req, res ) => {
     res.render( "docs/testing", { title: "Testing Your App", docsMode: true, currentPath: req.path } )
 } )
