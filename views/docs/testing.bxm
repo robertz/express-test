@@ -46,6 +46,10 @@ expect( me.json().user ).toBe( "ada" )</code></pre>
   <strong>What it can't reach</strong>
   There is no Undertow behind an injected request, so <code class="bx-inline">req.rawExchange()</code> is <code class="bx-inline">null</code>, and <code class="bx-inline">app.ws()</code> routes can't be exercised this way — those need a real listening server and a WebSocket client. Everything else in the request/response path can.
 </div>
+<div class="bx-callout">
+  <strong>Transactions stay inside the request</strong>
+  From boxlang-express 0.2.32 every request, injected or real, runs under a BoxLang context of its own, so a <code class="bx-inline">transaction {}</code> in one handler can't take in another request's queries. For specs it means an <code class="bx-inline">inject()</code> call doesn't join a transaction opened around it: wrapping a test in a transaction to roll its writes back no longer works, so clean up with a delete or use a throwaway database. Before 0.2.32 a transaction was shared by every request running at the same time — upgrade if your app uses them.
+</div>
 
 <h2>Try it live</h2>
 <p>This page's own app has a route that builds a tiny app in memory, injects a request into it, and reports what came back: <a href="/docs/testing/demo">/docs/testing/demo</a>.</p>
