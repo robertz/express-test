@@ -176,6 +176,39 @@ app.get( "/docs/observability/demo/fail/:id", ( req, res ) => {
     throw( message = "Demo failure for id #req.params.id#" )
 } )
 
+// The same idea for scheduled jobs: one listener counts every job's runs,
+// knowing only the name each event carries.
+jobStats = createObject( "java", "java.util.concurrent.ConcurrentHashMap" ).init()
+boxRegisterInterceptor( ( data ) => {
+    jobStats.putIfAbsent( data.name, {
+        runs: createObject( "java", "java.util.concurrent.atomic.LongAdder" ).init(),
+        failures: createObject( "java", "java.util.concurrent.atomic.LongAdder" ).init(),
+        lastMs: createObject( "java", "java.util.concurrent.atomic.AtomicLong" ).init( 0 )
+    } )
+    var stat = jobStats.get( data.name )
+    stat.runs.increment()
+    if ( data.failed ) {
+        stat.failures.increment()
+    }
+    stat.lastMs.set( javacast( "long", round( data.durationMs ) ) )
+}, "onExpressJobEnd" )
+
+demoTicks = createObject( "java", "java.util.concurrent.atomic.AtomicLong" ).init( 0 )
+app.schedule( 15000, () => {
+    if ( demoTicks.incrementAndGet() % 4 == 0 ) {
+        throw( message = "Every fourth demo tick fails on purpose" )
+    }
+}, { name: "demo-tick", immediate: true } )
+
+app.get( "/docs/observability/demo/jobs", ( req, res ) => {
+    var report = []
+    for ( var jobName in jobStats.keySet().toArray() ) {
+        var stat = jobStats.get( jobName )
+        report.append( { name: jobName, runs: stat.runs.sum(), failures: stat.failures.sum(), lastMs: stat.lastMs.get() } )
+    }
+    res.json( report )
+} )
+
 app.get( "/docs/testing", ( req, res ) => {
     res.render( "docs/testing", { title: "Testing Your App", docsMode: true, currentPath: req.path } )
 } )
