@@ -73,7 +73,7 @@ app.metrics( { sources: [ ordersMetrics ] } )</code></pre>
   <tr><th>Point</th><th>When</th><th>Data</th></tr>
   <tr><td><code class="bx-inline">onExpressRequestStart</code></td><td>Before any middleware or route</td><td><code class="bx-inline">req</code>, <code class="bx-inline">method</code>, <code class="bx-inline">path</code>, <code class="bx-inline">startedAt</code></td></tr>
   <tr><td><code class="bx-inline">onExpressError</code></td><td>The first time an error is thrown or passed to <code class="bx-inline">next( err )</code>, at most once per request</td><td><code class="bx-inline">exception</code>, <code class="bx-inline">method</code>, <code class="bx-inline">path</code>, <code class="bx-inline">route</code>, <code class="bx-inline">responseSent</code></td></tr>
-  <tr><td><code class="bx-inline">onExpressRequestEnd</code></td><td>After the response is sent, once per request, whatever the outcome</td><td><code class="bx-inline">method</code>, <code class="bx-inline">path</code>, <code class="bx-inline">route</code>, <code class="bx-inline">status</code>, <code class="bx-inline">durationMs</code></td></tr>
+  <tr><td><code class="bx-inline">onExpressRequestEnd</code></td><td>After the response is sent, once per request, whatever the outcome</td><td><code class="bx-inline">method</code>, <code class="bx-inline">path</code>, <code class="bx-inline">route</code>, <code class="bx-inline">status</code>, <code class="bx-inline">durationMs</code>, <code class="bx-inline">streamed</code>, <code class="bx-inline">timedOut</code></td></tr>
 </table>
 <pre class="bx-code"><span class="bx-code-label">bxs</span><code>boxRegisterInterceptor( ( data ) => {
     println( "##data.route## ##data.status## ##data.durationMs##ms" )
@@ -91,6 +91,26 @@ boxRegisterInterceptor( ( data ) => {
   <li><strong>Keep listeners fast.</strong> They run on the request's own thread. Bump a counter or push to a queue, and do slow work such as an HTTP call on a thread of your own.</li>
   <li><strong>A listener that throws can't break a response.</strong> It's caught and logged, and the request carries on.</li>
   <li><strong>No listeners, no cost.</strong> A point nobody listens to is skipped before its data is built.</li>
-  <li><code class="bx-inline">app.ws()</code> upgrades aren't covered, and a request timeout shows up as <code class="bx-inline">status: 503</code> on the end event, not as an error.</li>
+  <li>A request timeout is not an error: it shows up as <code class="bx-inline">timedOut: true</code> on the end event. A server-sent event stream has <code class="bx-inline">streamed: true</code>, and its duration is how long the client stayed, so leave those out of latency percentiles.</li>
 </ul>
+<h3 id="more-events">Jobs, WebSockets and warnings</h3>
+<p>From 0.2.33 the same goes for work outside a request.</p>
+<table class="bx-table">
+  <tr><th>Point</th><th>When</th><th>Data</th></tr>
+  <tr><td><code class="bx-inline">onExpressJobStart</code></td><td>Before a run of an <code class="bx-inline">app.schedule()</code> job</td><td><code class="bx-inline">name</code></td></tr>
+  <tr><td><code class="bx-inline">onExpressJobError</code></td><td>The job threw</td><td><code class="bx-inline">name</code>, <code class="bx-inline">exception</code></td></tr>
+  <tr><td><code class="bx-inline">onExpressJobEnd</code></td><td>After the run, whatever the outcome</td><td><code class="bx-inline">name</code>, <code class="bx-inline">durationMs</code>, <code class="bx-inline">failed</code></td></tr>
+  <tr><td><code class="bx-inline">onExpressSocketOpen</code></td><td>A WebSocket's handshake is done</td><td><code class="bx-inline">path</code></td></tr>
+  <tr><td><code class="bx-inline">onExpressSocketError</code></td><td>The <code class="bx-inline">app.ws()</code> handler or a message callback threw</td><td><code class="bx-inline">path</code>, <code class="bx-inline">exception</code></td></tr>
+  <tr><td><code class="bx-inline">onExpressSocketClose</code></td><td>The socket closed, from either side</td><td><code class="bx-inline">path</code>, <code class="bx-inline">code</code>, <code class="bx-inline">durationMs</code></td></tr>
+  <tr><td><code class="bx-inline">onExpressWarning</code></td><td>BoxExpress printed a warning: a full session store, a rate limiter out of keys, a stalled job, a failing cache, a cluster or STOMP error</td><td><code class="bx-inline">source</code>, <code class="bx-inline">message</code></td></tr>
+</table>
+<pre class="bx-code"><span class="bx-code-label">bxs</span><code>boxRegisterInterceptor( ( data ) => {
+    println( "job ##data.name## took ##data.durationMs##ms, failed: ##data.failed##" )
+}, "onExpressJobEnd" )</code></pre>
+<div class="bx-callout">
+  <strong>Try it live</strong>
+  This site runs a job named <code class="bx-inline">demo-tick</code> every 15 seconds that fails every fourth run, and counts its runs from <code class="bx-inline">onExpressJobEnd</code>. See <a href="/docs/observability/demo/jobs">/demo/jobs</a>.
+</div>
+<p>Messages on an open socket are not announced. Count warnings by <code class="bx-inline">source</code> and show <code class="bx-inline">message</code> to people; its wording can change.</p>
 </bx:output>
